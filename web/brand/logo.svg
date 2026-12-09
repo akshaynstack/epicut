@@ -1,0 +1,8 @@
+<svg width="797" height="220" viewBox="0 0 797 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="220" height="220" rx="56" fill="#B998FF"/>
+  <path d="M160 110c0 5-2.6 9.5-7 12L78 165c-5.3 3.1-12-.7-12-6.8V61.8c0-6.1 6.7-9.9 12-6.8l75 43c4.4 2.5 7 7 7 12Z" fill="#1F1435"/>
+  <circle cx="96" cy="110" r="14" fill="#B998FF"/>
+  <text x="262" y="152" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="128" font-weight="800" letter-spacing="-4">
+    <tspan fill="#1F1435">Epi</tspan><tspan fill="#B998FF">Cut</tspan>
+  </text>
+</svg>
