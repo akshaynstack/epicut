@@ -2,7 +2,7 @@
 
 Turn long videos and live streams into captioned vertical clips, ready to post. Free and open source: run it on your own computer, Google Colab, or server, with your own AI key.
 
-> **Run in one click on Google Colab:** [Open EpiCut in Colab →](https://colab.research.google.com/github/akshaynstack/epicut/blob/main/epicut_colab.ipynb)
+> **Run in one click on Google Colab:** [Open EpiCut in Colab →](https://colab.research.google.com/github/akshaynstack/epicut/blob/main/epicut_colab.ipynb) — choose **Runtime → Change runtime type → T4 GPU** there. The free card transcribes and encodes several times faster; the notebook sets it up by itself and prints whether it was picked up.
 
 Paste a YouTube, Twitch or Kick link (or upload a file, or reuse an existing stored video) and EpiCut finds the moments worth clipping, cuts them to 9:16, adds word-by-word captions in **English, Kannada, or Kanglish**, and can post them to your connected accounts.
 

@@ -74,3 +74,18 @@ Dialogue: 0,0:00:00.20,0:00:01.20,Default,,0,0,0,,ASS filter regression test
 
     print("PASS FFmpeg renders a video with ASS subtitles")
     print(f"Output: {rendered}")
+
+    # The encoders are tried in order: the graphics card, Intel's built-in one, then the processor. A machine with no
+    # card (or one this ffmpeg cannot use) must still make the clip, so the processor alone is asked for here.
+    assert render._listed_encoder("libx264"), "this ffmpeg has no libx264: the processor encoder is its fallback"
+    assert not render._listed_encoder("no_such_encoder"), "a made-up encoder was reported as present"
+    render._nvenc_ok, render._qsv_ok = False, False
+    plain_work = root / "work2"
+    plain_work.mkdir()
+    plain = render._render_in(
+        plain_work, source, output, "clip02",
+        0.0, 1.5, "crop", config.OUT_H, ass,
+        look={}, cam=None, crop="", face=None, info={"emoji": []}, extras={}, meta={},
+    )
+    assert (output / plain["file"]).is_file() and (output / plain["file"]).stat().st_size > 0
+    print("PASS a clip is still made when no graphics card can be used")

@@ -66,6 +66,9 @@ Without SMTP on an HTTPS site, no reset emails can be sent.
   streams are recorded at once. Raise them only as far as the CPU allows.
 - **One server only**: jobs and live recordings run inside the app process. Do not start a second copy of the app
   against the same data.
+- **A graphics card** (NVIDIA) in the server speeds up both halves: set `PEAKCUT_ASR_PROVIDER=cuda` and install the
+  speech library built for the card (`.env.example` has the three lines), and clips are encoded on the card by itself
+  when the ffmpeg there has `h264_nvenc`. PeakCut says at every start which of the two is doing the work.
 - **YouTube downloads from data centres** are sometimes refused by YouTube ("confirm you're not a bot"). If links
   fail on the server but work at home, the server's address is the cause. PeakCut then pauses YouTube links for a
   few minutes and says so; uploads and Twitch or Kick links keep working.

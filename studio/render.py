@@ -678,8 +678,33 @@ def _logo(logo, n):
             LOGO_AT.get(logo.get("pos"), LOGO_AT["tl"]))
 
 
-_qsv_ok = None
+_qsv_ok = None            # None: not tried yet. False: this machine cannot use Intel's built-in encoder, so never again
+_nvenc_ok = None          # the same, for the graphics card's own encoder
+_listed: dict = {}        # what the ffmpeg on this machine can encode (asked once: it cannot change while it runs)
 RENDER_SECONDS = 600      # one clip's video encode; far beyond normal, so a frozen encoder is stopped, not waited on
+
+# A graphics card's encoder is listed in any ffmpeg built with it, even on a machine that has no card, or one too old
+# for it: so the listing is only a hint, and the attempt is what says whether this machine can use the card. What it
+# says is kept for the next clips... except when the card was merely busy, which is worth another try.
+_NO_CARD = ("unknown encoder", "cannot load", "no capable devices", "no device", "cuda-capable", "not supported",
+            "driver does not support", "unable to parse preset")
+
+
+def _listed_encoder(name: str) -> bool:
+    """Is this encoder built into the ffmpeg on this machine?"""
+    if "all" not in _listed:
+        try:
+            p = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", creationflags=NO_WINDOW, timeout=60)
+            _listed["all"] = set(re.findall(r"^ V\S*\s+(\S+)", p.stdout or "", re.M))
+        except Exception:  # noqa: BLE001 - no ffmpeg here: the plain encoder reports that when a clip is made
+            _listed["all"] = set()
+    return name in _listed["all"]
+
+
+def card_encoder() -> bool:
+    """Are clips made on this machine's graphics card? True when its encoder works here (NVIDIA only, for now)."""
+    return _nvenc_ok is not False and _listed_encoder("h264_nvenc")
 
 
 def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, src_w: int, src_h: int, extras: dict = None) -> dict:
@@ -748,7 +773,7 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
 
 def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layout, fg_h, ass: str, look, cam, crop, face,
                info, extras, meta, picture="") -> dict:
-    global _qsv_ok
+    global _qsv_ok, _nvenc_ok
     (work / f"{name}.ass").write_text(ass, encoding="utf-8")
     (work / "f").mkdir()
     for f in config.FONTS_DIR.glob("*.ttf"):
@@ -788,6 +813,8 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             base += ["-metadata", f"{k}={v}"]
     base += ["-movflags", "+faststart", "-pix_fmt"]
     encoders = []
+    if card_encoder():                  # the graphics card first: several times faster than the processor
+        encoders.append(("nvenc", ["nv12", "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "24", "-b:v", "0"]))
     if _qsv_ok is not False:
         encoders.append(("qsv", ["nv12", "-c:v", "h264_qsv", "-global_quality", "23", "-preset", "fast"]))
     encoders.append(("x264", ["yuv420p", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast"]))
@@ -798,11 +825,16 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         if p.returncode == 0:
             if label == "qsv":
                 _qsv_ok = True
+            elif label == "nvenc":
+                _nvenc_ok = True
             ok = True
             break
         err = p.stderr[-1200:]
+        said = (p.stderr or "").lower()          # the whole of it: the reason can be the first line ffmpeg wrote
         if label == "qsv":
             _qsv_ok = False
+        elif label == "nvenc" and any(k in said for k in _NO_CARD):
+            _nvenc_ok = False           # no card this ffmpeg can use: the next clip goes straight to the processor
     if not ok:
         raise RuntimeError(f"Render failed: {err}")
     cover_t = min(1.2, (end - start) / 2)

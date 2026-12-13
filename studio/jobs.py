@@ -1255,7 +1255,7 @@ def _run_job(job):
     speech = o.get("lang") if fetch_model.known(o.get("lang")) else fetch_model.DEFAULT   # the language spoken
     if not forcing:
         if speech == fetch_model.DEFAULT and not transcribe.model_ready() and not transcribe.REMOTE:
-            _set(job, stage="Getting the speech model (one time, about 480 MB)")
+            _set(job, stage=f"Getting the speech model (one time, about {fetch_model.MODELS[fetch_model.DEFAULT][3]} MB)")
             fetch_model.ensure()
             _set(job, stage="Getting the audio")
         could_borrow = src["type"] == "url" and config.YT_TRANSCRIPT and media.is_youtube(src["url"])

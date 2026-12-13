@@ -24,7 +24,8 @@ _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
 #              the archive's SHA-256 fingerprint, or "" when it is not checked)
 # The folder name must also be the one folder inside the downloaded .tar.bz2.
 MODELS = {
-    "en": ("English", config.ASR_MODEL_NAME, _SHERPA + config.ASR_MODEL_NAME + ".tar.bz2", 480,
+    "en": ("English", config.ASR_MODEL_NAME, _SHERPA + config.ASR_MODEL_NAME + ".tar.bz2",
+           1120 if "int8" not in config.ASR_MODEL_NAME else 480,   # the full-precision model a card wants is over twice the size
            "Parakeet TDT 0.6b v2 by NVIDIA (CC-BY-4.0)", ""),
     "ar": ("Arabic", config.ASR_MODEL_AR, config.ASR_MODEL_AR_URL, 107,
            "FastConformer Arabic by NVIDIA (CC-BY-4.0)", config.ASR_MODEL_AR_SHA256),

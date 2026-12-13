@@ -2674,6 +2674,12 @@ def main():
     if os.environ.pop("PEAKCUT_RESTARTING", ""):
         _wait_for_port()
     print(f"\n  EpiCut is running:  {config.PUBLIC_URL}\n")
+    # What does the work: a graphics card makes transcription and encoding many times faster, and a session with a
+    # card but the processor build of the speech library would quietly stay slow, so it is said at every start.
+    heard = f"the speech machine at {transcribe.REMOTE}" if transcribe.REMOTE else (
+        "the graphics card" if transcribe.PROVIDER != "cpu" else "this machine's processor")
+    made = "the graphics card" if render.card_encoder() else "this machine's processor"
+    print(f"  Speech to text runs on {heard}. Clips are encoded on {made}.\n", flush=True)
     if not config.ACCOUNTS and (config.HTTPS or config.HOST not in ("127.0.0.1", "localhost", "::1")):
         print("  Sign-in is off, so anyone who can reach this address can use PeakCut and its AI key.\n"
               "  On a server other people can reach, set PEAKCUT_ACCOUNTS=1 in .env.\n", flush=True)
