@@ -28,17 +28,22 @@ _WORDS = {"में": "mein", "मैं": "main", "हैं": "hain", "है
           "तुम": "tum", "हम": "hum", "आप": "aap", "बहुत": "bahut", "अच्छा": "accha", "ठीक": "theek", "लिए": "liye"}
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 OTHER_SCRIPT = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")   # Urdu / Arabic letters
+KANNADA = re.compile(r"[\u0C80-\u0CFF]")
 
 
 def has_hindi(text: str) -> bool:
     return bool(DEVANAGARI.search(text or ""))
 
 
+def has_kannada(text: str) -> bool:
+    return bool(KANNADA.search(text or ""))
+
+
 def needs_roman(text: str) -> bool:
-    """Is this in a script that captions should show in Roman letters instead (Hindi, Urdu, Arabic, Russian-style,
-    Greek or Korean letters)?"""
+    """Is this in a script that captions should show in Roman letters instead (Hindi, Urdu, Arabic, Kannada,
+    Russian-style, Greek or Korean letters)?"""
     text = text or ""
-    return bool(DEVANAGARI.search(text) or OTHER_SCRIPT.search(text) or MORE_SCRIPTS.search(text))
+    return bool(DEVANAGARI.search(text) or OTHER_SCRIPT.search(text) or KANNADA.search(text) or MORE_SCRIPTS.search(text))
 
 
 def drawable(text: str) -> bool:
@@ -240,16 +245,75 @@ def _urdu_word(w: str) -> str:
 
 _HINDI_RUN = r"[ऀ-ॿ]+"
 _URDU_RUN = r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]+"
+_KANNADA_RUN = r"[\u0C80-\u0CFF]+"
+
+_KN_VOWELS = {"ಅ": "a", "ಆ": "aa", "ಇ": "i", "ಈ": "ee", "ಉ": "u", "ಊ": "oo", "ಋ": "ru", "ೠ": "ru",
+              "ಎ": "e", "ಏ": "ee", "ಐ": "ai", "ಒ": "o", "ಓ": "oo", "ಔ": "au"}
+_KN_SIGNS = {"ಾ": "aa", "ಿ": "i", "ೀ": "ee", "ು": "u", "ೂ": "oo", "ೃ": "ru", "ೄ": "ru",
+             "ೆ": "e", "ೇ": "ee", "ೈ": "ai", "ೊ": "o", "ೋ": "oo", "ೌ": "au"}
+_KN_CONS = {"ಕ": "k", "ಖ": "kh", "ಗ": "g", "ಘ": "gh", "ಙ": "ng",
+            "ಚ": "ch", "ಛ": "chh", "ಜ": "j", "ಝ": "jh", "ಞ": "ny",
+            "ಟ": "t", "ಠ": "th", "ಡ": "d", "ಢ": "dh", "ಣ": "n",
+            "ತ": "t", "ಥ": "th", "ದ": "d", "ಧ": "dh", "ನ": "n",
+            "ಪ": "p", "ಫ": "ph", "ಬ": "b", "ಭ": "bh", "ಮ": "m",
+            "ಯ": "y", "ರ": "r", "ಱ": "r", "ಲ": "l", "ವ": "v",
+            "ಶ": "sh", "ಷ": "sh", "ಸ": "s", "ಹ": "h", "ಳ": "l", "ೞ": "zh"}
+_KN_VIRAMA = "್"
+_KN_NASAL = {"ಂ": "n", "ಁ": "n"}
+_KN_OTHER = {"ಃ": "h", "।": ".", "॥": ".", **{chr(0x0CE6 + i): str(i) for i in range(10)}}
+_KN_WORDS = {"ಇದು": "idu", "ಅದು": "adu", "ನಾನು": "naanu", "ನೀನು": "neenu", "ನೀವು": "neevu", "ನಾವು": "naavu",
+             "ಅವನು": "avanu", "ಅವಳು": "avalu", "ಅವರು": "avaru", "ಏನು": "enu", "ಯಾಕೆ": "yaake", "ಹೇಗೆ": "hege",
+             "ಎಲ್ಲಿ": "elli", "ಯಾವಾಗ": "yaavaga", "ತುಂಬಾ": "tumba", "ಚೆನ್ನಾಗಿದೆ": "chennagide",
+             "ಬಂದೈತೆ": "bandaithe", "ಹೋಗೈತೆ": "hogaithe", "ಆಗೈತೆ": "aagaithe", "ಮಾಡಿ": "maadi",
+             "ಮಾಡು": "maadu", "ತಡಿ": "tadi", "ಹೌದು": "haudu", "ಇಲ್ಲ": "illa", "ಬೇಡ": "beda",
+             "ಬೇಕು": "beku", "ಸರಿ": "sari", "ಮತ್ತೆ": "matte", "ಈಗ": "eega", "ಅಷ್ಟೇ": "ashte",
+             "ಗುರು": "guru", "ಮಗ": "maga", "ಅಣ್ಣ": "anna", "ಕನ್ನಡ": "kannada", "ಗಾಡಿ": "gaadi"}
+
+
+def _kannada_word(w: str) -> str:
+    """Spell one Kannada word in Roman letters (Kanglish fallback)."""
+    if w in _KN_WORDS:
+        return _KN_WORDS[w]
+    out, i = [], 0
+    while i < len(w):
+        ch = w[i]
+        nxt = w[i + 1] if i + 1 < len(w) else ""
+        if ch in _KN_CONS:
+            c = _KN_CONS[ch]
+            if nxt == _KN_VIRAMA:
+                out.append(c)
+                i += 2
+                continue
+            if nxt in _KN_SIGNS:
+                out.append(c + _KN_SIGNS[nxt])
+                i += 2
+                continue
+            out.append(c + "a")
+        elif ch in _KN_VOWELS:
+            out.append(_KN_VOWELS[ch])
+        elif ch in _KN_NASAL:
+            # Before labials (p/b/m) people write "m" (tumba, namma), else "n" (bandaithe)
+            out.append("m" if nxt in ("ಪ", "ಫ", "ಬ", "ಭ", "ಮ") else _KN_NASAL[ch])
+        elif ch in _KN_OTHER:
+            out.append(_KN_OTHER[ch])
+        elif ch in (_KN_VIRAMA, "಼", "\u200c", "\u200d"):
+            pass
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def to_roman(text: str) -> str:
-    """Every Hindi and Urdu word in the text spelled in Roman letters. Anything else is left exactly as it is."""
+    """Every Hindi, Urdu and Kannada word in the text spelled in Roman letters. Anything else is left as it is."""
     text = text or ""
     if DEVANAGARI.search(text):
         text = re.sub(_HINDI_RUN, lambda m: _word(m.group(0)), text)
     if OTHER_SCRIPT.search(text):
         text = text.replace("،", ",").replace("؟", "?").replace("۔", ".")
         text = re.sub(_URDU_RUN, lambda m: _urdu_word(m.group(0)), text)
+    if KANNADA.search(text):
+        text = re.sub(_KANNADA_RUN, lambda m: _kannada_word(m.group(0)), text)
     if MORE_SCRIPTS.search(text):
         import unicodedata
         text = "".join(unicodedata.normalize("NFD", ch) if "\u0370" <= ch <= "\u04FF" or "\u1F00" <= ch <= "\u1FFF" else ch for ch in text)

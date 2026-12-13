@@ -3961,7 +3961,7 @@ async function sendBig(f, who, opts = jobOptions()) {
     }
   };
   try {
-    await Promise.all([worker(), worker()]);
+    await Promise.all(Array.from({length: 4}, worker));
     await send(`/api/upload/${s.id}/finish`, {});
     f.pct = 100; drawAtt();
   } catch (e) {

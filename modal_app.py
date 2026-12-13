@@ -29,9 +29,24 @@ image = (
     # yt-dlp needs a JavaScript runtime for YouTube
     .run_commands("curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh")
     .pip_install_from_requirements("requirements.txt")
+    # Install the CUDA build of sherpa-onnx + NVIDIA runtime libraries so ASR & ffmpeg NVENC run on the GPU
+    .pip_install(
+        "sherpa-onnx==2.0.1+cuda12.cudnn9.onnxruntime1.28.2",
+        extra_options="-f https://k2-fsa.github.io/sherpa/onnx/cuda.html",
+    )
+    .pip_install(
+        "nvidia-cublas-cu12",
+        "nvidia-cudnn-cu12>=9,<10",
+        "nvidia-cufft-cu12",
+        "nvidia-curand-cu12",
+        "nvidia-cuda-runtime-cu12",
+        "nvidia-cuda-nvrtc-cu12",
+        "nvidia-nvjitlink-cu12",
+    )
     .env(
         {
             "PEAKCUT_DATA": "/data",
+            "PEAKCUT_TMP": "/tmp/peakcut-tmp",
             "PEAKCUT_MODELS": "/opt/peakcut-models",
             "PEAKCUT_HOST": "0.0.0.0",
             "PEAKCUT_PORT": "8765",
@@ -42,13 +57,16 @@ image = (
             "PEAKCUT_MAX_UPLOAD_MB": "500",
             "PEAKCUT_MAX_USER_GB": "10",
             "PEAKCUT_FETCH_MODEL": "0",
+            "PEAKCUT_ASR_PROVIDER": "cuda",
+            "PEAKCUT_ASR_MODEL": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16",
+            "PEAKCUT_ASR_BATCH": "8",
             "PYTHONUNBUFFERED": "1",
         }
     )
     .workdir("/app")
     .add_local_dir("studio", remote_path="/app/studio", copy=True)
     .add_local_dir("web", remote_path="/app/web", copy=True)
-    # Bake the English (~480 MB) and Kannada (~189 MB) speech models into /opt/peakcut-models without touching /data
+    # Bake the English (~1120 MB fp16 for GPU) and Kannada (~190 MB IndicConformer) speech models into /opt/peakcut-models
     .run_commands(
         "PEAKCUT_DATA=/tmp/build-data python -m studio.fetch_model && "
         "PEAKCUT_DATA=/tmp/build-data python -m studio.fetch_model kn && "
@@ -60,7 +78,8 @@ image = (
 @app.function(
     image=image,
     volumes={"/data": volume},
-    cpu=8.0,
+    gpu="T4",
+    cpu=4.0,
     memory=16384,
     timeout=3600,
     scaledown_window=900,
@@ -71,10 +90,16 @@ image = (
 @modal.concurrent(max_inputs=100)
 @modal.web_server(8765, startup_timeout=120)
 def web():
-    admin_email = os.environ.get("PEAKCUT_ADMIN_EMAIL", "").strip()
+    import glob
+    import sysconfig
+    libs = sorted(glob.glob(f"{sysconfig.get_paths()['purelib']}/nvidia/*/lib"))
+    env = os.environ.copy()
+    if libs:
+        env["LD_LIBRARY_PATH"] = ":".join(libs + ([env["LD_LIBRARY_PATH"]] if env.get("LD_LIBRARY_PATH") else []))
+    admin_email = env.get("PEAKCUT_ADMIN_EMAIL", "").strip()
     if admin_email:
-        subprocess.run(["python", "-m", "studio.admin", "grant", admin_email], check=False)
-    subprocess.Popen(["python", "-m", "studio.server"])
+        subprocess.run(["python", "-m", "studio.admin", "grant", admin_email], env=env, check=False)
+    subprocess.Popen(["python", "-m", "studio.server"], env=env)
 
 
 @app.function(image=image, volumes={"/data": volume})

@@ -1231,12 +1231,18 @@ async def upload_part(request: Request, upid: str, n: int):
     tmp = d / f"{n:05d}.{os.urandom(4).hex()}.tmp"
     got = 0
     try:
+        buf = bytearray()
         with tmp.open("wb") as f:
             async for chunk in request.stream():
                 got += len(chunk)
                 if got > want:
                     raise HTTPException(400, "That piece is the wrong size.")
-                await run_in_threadpool(f.write, chunk)
+                buf.extend(chunk)
+                if len(buf) >= 2 * 1024 * 1024:
+                    await run_in_threadpool(f.write, bytes(buf))
+                    buf.clear()
+            if buf:
+                await run_in_threadpool(f.write, bytes(buf))
         if got != want:
             raise HTTPException(400, "That piece is the wrong size.")
         tmp.replace(d / f"{n:05d}.part")           # sending a piece again simply replaces it

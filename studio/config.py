@@ -141,14 +141,12 @@ ASR_MODEL_AR_URL = env("PEAKCUT_ASR_MODEL_AR_URL") or (
     f"3ae1fba562d68ce5299ea32659e5973cf464e034/{ASR_MODEL_AR}.tar.bz2")
 ASR_MODEL_AR_SHA256 = (env("PEAKCUT_ASR_MODEL_AR_SHA256")
                        or "033ac7d886b3a4f04f66f3b8959456d7f4aa28ad4dae9da96a9cc716448efff9").strip().lower()
-# Kannada: Whisper Large-V3 Turbo (int8, multilingual with cross-attention timestamps) for accurate Kannada + English.
-ASR_MODEL_KN = env("PEAKCUT_ASR_MODEL_KN", "whisper-large-v3-turbo-kn")
-ASR_MODEL_KN_ENCODER_URL = env("PEAKCUT_ASR_MODEL_KN_ENCODER_URL") or (
-    "https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/whisper-multilingual-apex/encoder.int8.onnx")
-ASR_MODEL_KN_DECODER_URL = env("PEAKCUT_ASR_MODEL_KN_DECODER_URL") or (
-    "https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/whisper-multilingual-apex/decoder.int8.onnx")
+# Kannada: AI4Bharat IndicConformer (int8 CTC) for accurate Kannada speech recognition with real word timestamps.
+ASR_MODEL_KN = env("PEAKCUT_ASR_MODEL_KN", "indicconformer-kn-int8")
+ASR_MODEL_KN_URL = env("PEAKCUT_ASR_MODEL_KN_URL") or (
+    "https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/kn/model.int8.onnx")
 ASR_MODEL_KN_TOKENS_URL = env("PEAKCUT_ASR_MODEL_KN_TOKENS_URL") or (
-    "https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/whisper-multilingual-apex/tokens.txt")
+    "https://huggingface.co/parismitaglobalsolutions/indicconformer-sherpa-onnx/resolve/main/tokens.txt")
 DATABASE_URL = env("DATABASE_URL") or f"sqlite:///{(DATA_DIR / 'peakcut.db').as_posix()}"
 # Commercials and "be right back" screens are stitched into streams. A clip taken from one is worthless, so those
 # seconds can be found and left out. It is off by default: it reads the whole video once, which is not free, and
@@ -205,7 +203,7 @@ def _limit(name: str, default: str = "0"):
 MAX_UPLOAD_MB = int(_limit("PEAKCUT_MAX_UPLOAD_MB"))              # the largest video file someone may upload
 # A big file is sent in pieces of this size and joined here, because web servers and CDNs in front of the app
 # refuse very large single requests (Cloudflare stops at 100 MB).
-UPLOAD_PART_MB = max(5, int(env("PEAKCUT_UPLOAD_PART_MB", "40")))
+UPLOAD_PART_MB = max(5, int(env("PEAKCUT_UPLOAD_PART_MB", "16")))
 # The most videos that may ever run at once. How many actually run is decided by how busy the machine is (load.py).
 JOB_WORKERS = int(env("PEAKCUT_JOB_WORKERS") or max(2, os.cpu_count() or 4))
 MAX_ACTIVE_JOBS_PER_USER = int(_limit("PEAKCUT_MAX_JOBS_PER_USER", "5"))    # videos sent and worked on at once

@@ -838,9 +838,13 @@ def render_one(job, clip, words):
         who0 = creators.get(job["creator"]) if job.get("creator") else None
         tl = ((who0 or {}).get("cap_lang") if job.get("kind") == "live" else (job.get("options") or {}).get("cap_lang")) or ""
         spoken = ((heard or {}).get("lang") or job.get("lang") or "").split("-")[0]
-        # Hindi or Urdu speech already comes out in Roman letters (Hinglish): nothing to do for Hinglish, and the
-        # words are written again in their own script for Urdu or Hindi
-        if tl and raw and not (tl == "rom" and spoken in ("hi", "ur")) and (spoken != tl or tl in ("hi", "ur", "kn")):
+        # Hindi/Urdu speech from Gemini already comes out in Hinglish, and Kannada speech from Gemini already comes
+        # out in Kanglish: skip re-translating unless the user asked for native script or Kannada script remained.
+        already_heard = bool(heard and heard["a"] - 0.5 <= clip["start"] and clip["end"] <= heard["b"] + 0.5)
+        has_kn = any(roman.has_kannada(w.get("w", "")) for w in raw)
+        if (tl and raw and not (tl == "rom" and spoken in ("hi", "ur"))
+                and not (tl == "kanglish" and already_heard and spoken == "kn" and not has_kn)
+                and (spoken != tl or tl in ("hi", "ur", "kn"))):
             tkey = span + [tl]
             if clip.get("trans_for") == tkey and clip.get("trans_words"):
                 raw = clip["trans_words"]

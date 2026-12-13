@@ -29,11 +29,9 @@ MODELS = {
            "Parakeet TDT 0.6b v2 by NVIDIA (CC-BY-4.0)", ""),
     "ar": ("Arabic", config.ASR_MODEL_AR, config.ASR_MODEL_AR_URL, 107,
            "FastConformer Arabic by NVIDIA (CC-BY-4.0)", config.ASR_MODEL_AR_SHA256),
-    "kn": ("Kannada", config.ASR_MODEL_KN, {
-        "encoder.int8.onnx": config.ASR_MODEL_KN_ENCODER_URL,
-        "decoder.int8.onnx": config.ASR_MODEL_KN_DECODER_URL,
-        "tokens.txt": config.ASR_MODEL_KN_TOKENS_URL,
-    }, 1036, "Whisper Large-V3 Turbo (int8, Kannada + English)", ""),
+    "kn": ("Kannada", config.ASR_MODEL_KN,
+           (config.ASR_MODEL_KN_URL, config.ASR_MODEL_KN_TOKENS_URL),
+           190, "IndicConformer Kannada by AI4Bharat (MIT)", ""),
 }
 DEFAULT = "en"
 WAIT = 60   # seconds of silence from the connection before giving up, so a stalled download cannot hang everything

@@ -57,9 +57,12 @@ Rules:
   the build-up, before the thing happens: end right after the payoff and the reaction to it, on the last word of a
   complete sentence, never in the middle of a sentence or a thought. The clip must make sense on its own.
 - If the whole moment is longer than {max_len} seconds, start later and drop setup. Never end before the payoff.
-- Do not pick intros, sponsor reads, "like and subscribe", or dead air.
+- Do not pick intros, sponsor reads, "like and subscribe", routine gameplay (menus, looting, repairing, driving,
+  or idle chatter with no stakes, surprise, comedy or payoff), or dead air. Ignore in-game NPC, radio or ad
+  voice lines unless the streamer genuinely reacts to them.
 - Skip weak moments. Fewer strong clips beat many weak ones. Return [] if nothing is worth clipping.
-- score: 0-100, how likely a stranger keeps watching. Be honest; most clips are 50-80.
+- score: 0-100, how likely a stranger keeps watching. Be honest; most clips are 50-80, and anything under 60 is
+  too weak to keep.
 - hook: the big text shown on the video, at most two short lines. One short, complete sentence of 3 to 7 words
   (never more than 40 characters). It must make a stranger stop scrolling and want to see how it ends: tease the
   moment with curiosity or tension (what's at stake, what's about to go wrong, a question they need answered), be
@@ -103,11 +106,19 @@ ARABIC_SCRIPT = re.compile(r"[؀-ۿ]")
 ARABIC_NOTE = ("- The transcript is in Arabic letters. Speakers often mix in English words, which the speech model "
                "writes in Arabic letters (\"سبسكرايب\" is \"subscribe\", \"أوكي\" is \"okay\"): read them as the English "
                "words they are.\n")
+KANNADA_SCRIPT = re.compile(r"[\u0C80-\u0CFF]")
+KANNADA_NOTE = ("- The transcript is in Kannada letters. Speakers often mix in English words, which the speech model "
+                "writes phonetically in Kannada letters (\"ರಿಪೇರಿ\" is \"repair\", \"ಗೇಮ್\" is \"game\"): read them as "
+                "the English words they are.\n")
 
 
 def _rules(min_len, max_len, transcript: str) -> str:
-    """The rules and the transcript, with a note about English words in Arabic letters when the speech is in Arabic script."""
-    note = ARABIC_NOTE if len(ARABIC_SCRIPT.findall(transcript)) > 40 else ""
+    """The rules and the transcript, with a note about English words in Arabic or Kannada script when present."""
+    note = ""
+    if len(ARABIC_SCRIPT.findall(transcript)) > 40:
+        note += ARABIC_NOTE
+    if len(KANNADA_SCRIPT.findall(transcript)) > 20:
+        note += KANNADA_NOTE
     return RULES.format(min_len=min_len, max_len=max_len, transcript=transcript, language=note)
 
 
@@ -453,6 +464,8 @@ def find_clips(words, db, duration, title="", uploader="", max_clips=6, min_len=
     note = "Part of the video was skipped because the AI didn't answer." if failed else ""
     clips = []
     for c in sorted(found, key=lambda c: -_num(c.get("score"))):
+        if not force and _num(c.get("score")) < 60:
+            continue  # skip weak/boring moments unless the user asked to clip anyway
         s, e = _snap(c, lines, words, min_len, max_len, duration)
         if e - s < min(min_len, duration) - 1:
             continue
@@ -1118,9 +1131,9 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
     if retime and lang and not lang.startswith("en"):
         try:                                          # the local model only knows English: exact times for other languages
             exact = retime(lang.split("-")[0])
-            if exact and lang.startswith(("hi", "ur")):
-                # Hindi and Urdu captions are Hinglish: the exact words said, each spelled in Roman letters on its own
-                # moment (one word out for one word in, so the timing stays exact)
+            if exact and lang.startswith(("hi", "ur", "kn")):
+                # Hindi, Urdu and Kannada captions are Hinglish/Kanglish: the exact words said, each spelled in Roman
+                # letters on its own moment (one word out for one word in, so the timing stays exact)
                 own = fix_caption_words(exact, title, lang)
             elif exact:
                 timing = exact
